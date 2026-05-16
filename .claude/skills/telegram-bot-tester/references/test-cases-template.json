@@ -1,0 +1,190 @@
+[
+  {
+    "id": "tc_001",
+    "description": "/start — onboarding sends welcome message",
+    "mode": "both",
+    "user_id": 10001,
+    "input": "/start",
+    "setup": ["reset_db"],
+    "assertions": [
+      { "type": "contains", "value": "Welcome" },
+      { "type": "not_contains", "value": "Error" }
+    ]
+  },
+  {
+    "id": "tc_002",
+    "description": "/start — bot asks to choose currency",
+    "mode": "both",
+    "user_id": 10001,
+    "input": "/start",
+    "setup": ["reset_db"],
+    "assertions": [
+      { "type": "contains", "value": "currency" }
+    ]
+  },
+  {
+    "id": "tc_003",
+    "description": "/add — happy path with category and note",
+    "mode": "both",
+    "user_id": 10002,
+    "input": "/add 50 food coffee",
+    "setup": ["reset_db", "seed_user"],
+    "assertions": [
+      { "type": "contains", "value": "50" },
+      { "type": "contains", "value": "food" },
+      { "type": "not_contains", "value": "Error" },
+      { "type": "db_row_exists", "query": "SELECT 1 FROM transactions WHERE user_id=10002 AND amount_cents=5000 AND category='food'" }
+    ]
+  },
+  {
+    "id": "tc_004",
+    "description": "/add — missing amount shows usage hint",
+    "mode": "both",
+    "user_id": 10002,
+    "input": "/add",
+    "setup": ["seed_user"],
+    "assertions": [
+      { "type": "contains", "value": "amount" }
+    ]
+  },
+  {
+    "id": "tc_005",
+    "description": "/add — non-numeric amount shows error",
+    "mode": "both",
+    "user_id": 10002,
+    "input": "/add abc food",
+    "setup": ["seed_user"],
+    "assertions": [
+      { "type": "not_contains", "value": "✅" }
+    ]
+  },
+  {
+    "id": "tc_006",
+    "description": "/income — happy path",
+    "mode": "both",
+    "user_id": 10002,
+    "input": "/income 1000 salary",
+    "setup": ["seed_user"],
+    "assertions": [
+      { "type": "contains", "value": "1000" },
+      { "type": "not_contains", "value": "Error" },
+      { "type": "db_row_exists", "query": "SELECT 1 FROM transactions WHERE user_id=10002 AND type='income' AND amount_cents=100000" }
+    ]
+  },
+  {
+    "id": "tc_007",
+    "description": "/balance — shows correct balance after income and expense",
+    "mode": "both",
+    "user_id": 10003,
+    "input": "/balance",
+    "setup": ["reset_db", "seed_user", "seed_transactions"],
+    "assertions": [
+      { "type": "contains", "value": "balance" },
+      { "type": "not_contains", "value": "Error" }
+    ]
+  },
+  {
+    "id": "tc_008",
+    "description": "/report month — shows spending breakdown",
+    "mode": "both",
+    "user_id": 10003,
+    "input": "/report month",
+    "setup": ["seed_transactions"],
+    "assertions": [
+      { "type": "contains", "value": "food" },
+      { "type": "not_contains", "value": "Error" }
+    ]
+  },
+  {
+    "id": "tc_009",
+    "description": "/report week — works without crashing",
+    "mode": "both",
+    "user_id": 10003,
+    "input": "/report week",
+    "setup": ["seed_transactions"],
+    "assertions": [
+      { "type": "not_contains", "value": "Error" },
+      { "type": "not_contains", "value": "Traceback" }
+    ]
+  },
+  {
+    "id": "tc_010",
+    "description": "/budget set — saves limit and confirms",
+    "mode": "both",
+    "user_id": 10002,
+    "input": "/budget food 200",
+    "setup": ["seed_user"],
+    "assertions": [
+      { "type": "contains", "value": "200" },
+      { "type": "db_row_exists", "query": "SELECT 1 FROM budgets WHERE user_id=10002 AND category='food' AND limit_cents=20000" }
+    ]
+  },
+  {
+    "id": "tc_011",
+    "description": "/budget view — lists set budgets",
+    "mode": "both",
+    "user_id": 10002,
+    "input": "/budget",
+    "setup": ["seed_user", "set_budget"],
+    "assertions": [
+      { "type": "not_contains", "value": "Error" }
+    ]
+  },
+  {
+    "id": "tc_012",
+    "description": "Natural language — 'spent 50 on food' logs expense",
+    "mode": "both",
+    "user_id": 10004,
+    "input": "spent 50 on food",
+    "setup": ["reset_db", "seed_user"],
+    "assertions": [
+      { "type": "contains", "value": "50" },
+      { "type": "not_contains", "value": "Error" }
+    ]
+  },
+  {
+    "id": "tc_013",
+    "description": "Natural language — 'got paid 1000' logs income",
+    "mode": "both",
+    "user_id": 10004,
+    "input": "got paid 1000",
+    "setup": ["seed_user"],
+    "assertions": [
+      { "type": "not_contains", "value": "Error" }
+    ]
+  },
+  {
+    "id": "tc_014",
+    "description": "Budget alert at 80% — warning sent when threshold reached",
+    "mode": "mock",
+    "user_id": 10005,
+    "input": "/add 85 food",
+    "setup": ["reset_db", "seed_user", "set_budget"],
+    "assertions": [
+      { "type": "contains", "value": "80" }
+    ]
+  },
+  {
+    "id": "tc_015",
+    "description": "Budget alert at 100% — overspend notification",
+    "mode": "mock",
+    "user_id": 10005,
+    "input": "/add 110 food",
+    "setup": ["reset_db", "seed_user", "set_budget"],
+    "assertions": [
+      { "type": "contains", "value": "limit" }
+    ]
+  },
+  {
+    "id": "tc_016",
+    "description": "Unknown command — friendly error, no traceback",
+    "mode": "both",
+    "user_id": 10002,
+    "input": "/unknowncmd",
+    "setup": ["seed_user"],
+    "assertions": [
+      { "type": "not_contains", "value": "Traceback" },
+      { "type": "not_contains", "value": "Exception" }
+    ]
+  }
+]
